@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雪櫃失蹤案 · Little Lamb</title>
+<link rel="preload" as="image" href="episode-002.webp">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff3dc;color:#573326;font:16px system-ui;text-align:center}
+main{max-width:550px;margin:auto;padding:16px}small{color:#865d4d}h1{font-size:clamp(24px,6vw,32px);margin:10px 0}
+nav,.controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:12px 0}
+a,button{font:inherit;color:#573326}a{padding:9px}button{border:0;border-radius:20px;padding:10px 15px;background:#f3d6a0;min-height:44px;cursor:pointer}
+button[aria-pressed="true"],#clue{background:#a95049;color:#fff}button:disabled{opacity:.55;cursor:default}
+.stage{aspect-ratio:1;position:relative;overflow:hidden;border:5px solid white;border-radius:24px;box-shadow:0 6px 25px #79552b33}
+#art{position:absolute;inset:0;background:url(episode-002.webp) 0 0/400% 200% no-repeat}
+#art.reveal{animation:reveal .45s ease-out}@keyframes reveal{from{opacity:.65;transform:scale(1.025)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#art.reveal{animation:none}}
+#caption{min-height:3em;margin:12px 0;line-height:1.45;font-weight:650}
+progress{width:80%;accent-color:#a95049}#count{font-variant-numeric:tabular-nums}
+#clue{position:absolute;z-index:1;left:var(--x);top:var(--y);transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 2px 8px #40261e88;white-space:nowrap}
+[hidden]{display:none!important}
+</style>
+<main>
+<small>LITTLE LAMB · ANIMATION THEATRE</small>
+<nav><a id="back" href="./">← 第001話</a><button id="language" type="button">EN</button></nav>
+<h1 id="title">第002話 · 雪櫃失蹤案</h1>
+<div class="controls">
+<button id="watch" aria-pressed="true">動態漫畫</button>
+<button id="investigate" aria-pressed="false">互動模式</button>
+</div>
+<div class="stage">
+<div id="art" role="img"></div>
+<button id="clue" hidden></button>
+</div>
+<p id="caption" aria-live="polite"></p>
+<progress id="progress" max="8" value="1" aria-labelledby="count"></progress>
+<div id="count">1 / 8</div>
+<div class="controls">
+<button id="previous">上一格</button><button id="play">▶ 播放</button><button id="next">下一格</button><button id="restart">↻ 重播</button>
+</div>
+</main>
+<script>
+const scenes = [
+  ['起到身，值得食個好早餐！', 'I got out of bed. I deserve a good breakfast!', '小羊羊抱住空碗行入廚房。', 'Little Lamb carries her empty bowl into the kitchen.'],
+  ['咦？我粒最大嘅士多啤梨呢？', 'Hang on. Where’s my biggest strawberry?', '小羊羊攞住一隻只剩士多啤梨葉嘅碟。', 'She holds up a plate with only a strawberry leaf on it.'],
+  ['有腳印！……唔係，係麵包碎。', 'Footprints! …Oh. Breadcrumbs.', '小羊羊用放大鏡睇麵包碎。', 'She examines breadcrumbs with a magnifying glass.'],
+  ['個疑犯仲識得坐我個位。', 'The suspect even sits in my seat.', '麵包碎一路通去小羊羊自己張櫈。', 'The trail leads back to her own chair.'],
+  ['留咗半粒俾你。——琴晚嘅我', 'I saved you half. —Me, last night', '小羊羊用放大鏡睇字條。', 'She reads her note through a magnifying glass.'],
+  ['原來琴晚嘅我，都算幾有交帶。', 'Last-night me was quite thoughtful, actually.', '小羊羊喺乳酪杯後面搵到半粒士多啤梨。', 'She finds half a strawberry behind her yoghurt pot.'],
+  ['聽日留一整粒。', 'Tomorrow, I’m saving a whole one.', '小羊羊拎住士多啤梨多士食早餐。', 'She holds her strawberry toast at breakfast.'],
+  ['……半粒都夠啦。', '…Half will do.', '夜晚，小羊羊攞住粒士多啤梨企喺雪櫃前。', 'That night, she holds a strawberry in front of the fridge.']
+];
+const actions = {
+  0: ['開雪櫃', 'Open fridge', '22%', '50%'],
+  3: ['搵字條', 'Find the note', '75%', '46%'],
+  4: ['移開乳酪杯', 'Move the yoghurt', '30%', '58%'],
+  7: ['偷咬一啖', 'Take a nibble', '54%', '66%']
+};
+const labels = [
+  {back:'← 第001話', title:'第002話 · 雪櫃失蹤案', watch:'動態漫畫', investigate:'互動模式', previous:'上一格', next:'下一格', restart:'↻ 重播', play:'▶ 播放', pause:'Ⅱ 暫停', night:'留成粒定食一啖好呢？'},
+  {back:'← Episode 001', title:'Episode 002 · The Case of the Missing Strawberry', watch:'Motion comic', investigate:'Interactive', previous:'Previous', next:'Next', restart:'↻ Replay', play:'▶ Play', pause:'Ⅱ Pause', night:'Save it whole, or take a bite?'}
+];
+const get = id => document.getElementById(id);
+let language = 0;
+let frame = 0;
+let interactive = false;
+let nibbled = false;
+let timer = null;
+function render() {
+  const copy = labels[language];
+  document.documentElement.lang = language ? 'en' : 'zh-Hant';
+  document.title = copy.title + ' · Little Lamb';
+  for (const id of ['back','title','watch','investigate','previous','next','restart']) get(id).textContent = copy[id];
+  get('language').textContent = language ? '中文' : 'EN';
+  get('back').href = language ? './?lang=en' : './';
+  get('watch').setAttribute('aria-pressed', !interactive);
+  get('investigate').setAttribute('aria-pressed', interactive);
+  const art = get('art');
+  art.style.backgroundPosition = (frame % 4 * 100 / 3) + '% ' + (frame < 4 ? 0 : 100) + '%';
+  art.setAttribute('aria-label', scenes[frame][language + 2]);
+  get('caption').textContent = interactive && frame === 7 && !nibbled ? copy.night : scenes[frame][language];
+  get('progress').value = frame + 1;
+  get('count').textContent = (frame + 1) + ' / ' + scenes.length;
+  const action = actions[frame];
+  const clue = get('clue');
+  clue.hidden = !interactive || !action || nibbled;
+  if (!clue.hidden) {
+    clue.textContent = action[language];
+    clue.style.setProperty('--x', action[2]);
+    clue.style.setProperty('--y', action[3]);
+  }
+  get('previous').disabled = frame === 0;
+  get('next').disabled = frame === scenes.length - 1 || (interactive && Boolean(action));
+  get('play').hidden = interactive;
+  get('play').textContent = timer === null ? copy.play : copy.pause;
+}
+function stop() {
+  clearTimeout(timer);
+  timer = null;
+}
+function show(next) {
+  frame = next;
+  nibbled = false;
+  get('art').classList.remove('reveal');
+  render();
+}
+function schedule() {
+  timer = setTimeout(() => {
+    timer = null;
+    if (frame === scenes.length - 1) {
+      render();
+      return;
+    }
+    show(frame + 1);
+    schedule();
+    render();
+  }, Math.max(2000, scenes[frame][language].length * (language ? 48 : 130)));
+}
+function setMode(value) {
+  if (interactive === value) return;
+  stop();
+  interactive = value;
+  show(0);
+}
+get('watch').onclick = () => setMode(false);
+get('investigate').onclick = () => setMode(true);
+get('language').onclick = () => { language = 1 - language; render(); };
+get('previous').onclick = () => { stop(); show(frame - 1); };
+get('next').onclick = () => { stop(); show(frame + 1); };
+get('play').onclick = () => {
+  if (timer !== null) stop();
+  else {
+    if (frame === scenes.length - 1) show(0);
+    schedule();
+  }
+  render();
+};
+get('restart').onclick = () => {
+  stop();
+  show(0);
+  if (!interactive) schedule();
+  render();
+};
+get('clue').onclick = () => {
+  if (frame === scenes.length - 1) {
+    nibbled = true;
+    render();
+  } else {
+    show(frame + 1);
+  }
+  get('art').classList.add('reveal');
+  const target = !get('clue').hidden ? 'clue' : get('next').disabled ? 'restart' : 'next';
+  get(target).focus({preventScroll:true});
+};
+language = new URLSearchParams(location.search).get('lang') === 'en' ? 1 : 0;
+render();
+</script>
+</html>
